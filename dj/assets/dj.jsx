@@ -125,7 +125,7 @@ function MonitorPage({ store, navigate }) {
                style={{ color: "var(--orange)", textDecoration: "underline" }}>
               Aprilo dalla dashboard
             </a>{" "}
-            per svegliarlo: si riattiva in un minuto e questo avviso sparisce da solo.
+            e premi «Resume project»: torna online in pochi minuti e questo avviso sparisce da solo.
           </div>
         </div>
       )}
@@ -376,13 +376,13 @@ function PreflightMemo() {
       {open && (
         <ol style={{ listStyle: "none", padding: 0, margin: "16px 0 0", maxWidth: 620 }}>
           {item("01", <>
-            <strong style={{ color: "var(--cream)", fontWeight: 600 }}>Sveglia il database qualche ora prima.</strong>{" "}
-            Supabase mette in pausa i progetti gratuiti dopo circa una settimana senza traffico.{" "}
+            <strong style={{ color: "var(--cream)", fontWeight: 600 }}>Controlla che il database sia sveglio qualche ora prima.</strong>{" "}
+            Supabase mette in pausa i progetti gratuiti dopo circa una settimana senza traffico: la rasp lo tiene sveglio ogni 3 giorni, ma se la pastiglia è rossa{" "}
             <a href={dashboardUrl} target="_blank" rel="noopener noreferrer"
                style={{ color: "var(--orange)", textDecoration: "underline" }}>
-              Apri la dashboard
+              apri la dashboard
             </a>{" "}
-            e basta: si risveglia da solo.
+            e premi «Resume project».
           </>)}
           {item("02", <>
             <strong style={{ color: "var(--cream)", fontWeight: 600 }}>Guarda la pastiglia in alto a destra, accanto all'orario.</strong>{" "}
