@@ -350,17 +350,6 @@ function HomePage({ navigate, djName, bio }) {
         <div className="display" style={{ fontSize: 32, lineHeight: 0.95, marginBottom: 16, textTransform: "none", position: "relative" }}>
           Keep the<br/>floor moving<span style={{ color: "var(--orange)" }}>.</span>
         </div>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.15em", color: "var(--cream-2)", marginBottom: 4 }}>
-          BOOKING
-        </div>
-        <a href="mailto:contatti@achillecipriani.it" style={{
-          fontFamily: "var(--font-display)", fontSize: 18,
-          color: "var(--cream)", textDecoration: "none",
-          borderBottom: "1.5px solid var(--orange)", paddingBottom: 2,
-          textTransform: "none",
-        }}>
-          contatti@achillecipriani.it
-        </a>
         <div style={{ marginTop: 28, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "var(--mute)", letterSpacing: "0.1em" }}>
             © 2026 · Dj Aco
