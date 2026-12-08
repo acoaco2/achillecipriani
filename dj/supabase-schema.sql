@@ -53,6 +53,22 @@ values (1, 'CAMBIA-QUESTO-PIN')
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
+-- 2b. Stato della serata (dal 08/12/2026): richieste aperte o chiuse.
+--     Lo leggono tutti (la pagina richieste mostra la ricerca o l'avviso
+--     «disponibili durante l'evento»), lo cambia solo il dj dal monitor con
+--     dj_set_open, che vuole il PIN.
+-- ---------------------------------------------------------------------------
+create table if not exists public.dj_state (
+  id            int primary key default 1 check (id = 1),
+  requests_open boolean     not null default false,
+  updated_at    timestamptz not null default now()
+);
+
+insert into public.dj_state (id, requests_open)
+values (1, false)
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
 -- 3. Row Level Security
 --    Gli ospiti possono SOLO leggere. Ogni scrittura passa dalle funzioni
 --    security definer qui sotto, cosi' nessuno puo' cancellare la classifica
@@ -60,6 +76,7 @@ on conflict (id) do nothing;
 -- ---------------------------------------------------------------------------
 alter table public.requests    enable row level security;
 alter table public.dj_settings enable row level security;
+alter table public.dj_state    enable row level security;
 
 drop policy if exists "lettura pubblica delle richieste" on public.requests;
 create policy "lettura pubblica delle richieste"
@@ -67,9 +84,17 @@ create policy "lettura pubblica delle richieste"
   to anon, authenticated
   using (true);
 
+drop policy if exists "lettura pubblica dello stato" on public.dj_state;
+create policy "lettura pubblica dello stato"
+  on public.dj_state for select
+  to anon, authenticated
+  using (true);
+
 revoke all on public.requests    from anon, authenticated;
 revoke all on public.dj_settings from anon, authenticated;
+revoke all on public.dj_state    from anon, authenticated;
 grant select on public.requests to anon, authenticated;
+grant select on public.dj_state to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 4. request_track — inserisce una richiesta o incrementa i voti, in modo
@@ -97,6 +122,11 @@ declare
 begin
   if v_title = '' or v_artist = '' then
     raise exception 'titolo e artista sono obbligatori';
+  end if;
+
+  -- a richieste chiuse non entra niente, anche chiamando l'API a mano
+  if not coalesce((select s.requests_open from public.dj_state s where s.id = 1), true) then
+    raise exception 'richieste chiuse';
   end if;
 
   v_title     := left(v_title, 200);
@@ -175,6 +205,24 @@ begin
 end;
 $$;
 
+create or replace function public.dj_set_open(p_pin text, p_open boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.dj_check(p_pin) then
+    raise exception 'PIN dj non valido';
+  end if;
+  insert into public.dj_state (id, requests_open, updated_at)
+  values (1, coalesce(p_open, false), now())
+  on conflict (id) do update
+    set requests_open = excluded.requests_open, updated_at = excluded.updated_at;
+  return coalesce(p_open, false);
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 6. Permessi di esecuzione
 -- ---------------------------------------------------------------------------
@@ -182,11 +230,13 @@ revoke all on function public.request_track(text, text, text, text, text) from p
 revoke all on function public.dj_check(text)                              from public;
 revoke all on function public.dj_set_status(text, uuid, text)             from public;
 revoke all on function public.dj_delete(text, uuid[])                     from public;
+revoke all on function public.dj_set_open(text, boolean)                  from public;
 
 grant execute on function public.request_track(text, text, text, text, text) to anon, authenticated;
 grant execute on function public.dj_check(text)                              to anon, authenticated;
 grant execute on function public.dj_set_status(text, uuid, text)             to anon, authenticated;
 grant execute on function public.dj_delete(text, uuid[])                     to anon, authenticated;
+grant execute on function public.dj_set_open(text, boolean)                  to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 7. Realtime: il monitor si aggiorna da solo a ogni richiesta
@@ -202,6 +252,14 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'requests'
   ) then
     alter publication supabase_realtime add table public.requests;
+  end if;
+
+  -- anche lo stato: aprire o chiudere dal monitor cambia subito i telefoni
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'dj_state'
+  ) then
+    alter publication supabase_realtime add table public.dj_state;
   end if;
 end;
 $$;

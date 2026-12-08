@@ -90,6 +90,9 @@ function MonitorPage({ store, navigate }) {
           <div style={{ fontFamily: "var(--font-display)", fontSize: 52, lineHeight: 0.9 }}>
             Da suonare<span style={{ color: "var(--orange)" }}>.</span>
           </div>
+          <div style={{ marginTop: 16 }}>
+            <RequestsToggle store={store} run={run}/>
+          </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 10 }}>
           <div style={{ textAlign: "right", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--cream-2)", lineHeight: 1.8 }}>
@@ -336,6 +339,37 @@ function MonitorPage({ store, navigate }) {
 }
 
 // Pulsante tondo delle azioni del dj: ✓ suonata, ✕ scartata, ↺ rimetti in coda.
+// Apre o chiude le richieste per tutti i telefoni (serve il PIN del dj).
+function RequestsToggle({ store, run }) {
+  const [busy, setBusy] = React.useState(false);
+  const open = store.requestsOpen;
+  if (!store.cloud || open === null) return null;
+  const toggle = async () => {
+    if (busy) return;
+    if (open && !window.confirm("Chiudere le richieste? Gli ospiti vedranno «disponibili durante l'evento».")) return;
+    setBusy(true);
+    await run(() => store.setRequestsOpen(!open));
+    setBusy(false);
+  };
+  const color = open ? "var(--orange)" : "rgba(255,255,255,0.55)";
+  return (
+    <button
+      onClick={toggle}
+      disabled={busy}
+      title={open ? "Tocca per chiudere le richieste" : "Tocca per aprire le richieste"}
+      style={{
+        background: open ? "rgba(232,147,42,0.12)" : "transparent",
+        border: "1px solid " + color, color, borderRadius: 999, padding: "6px 14px",
+        fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.12em",
+        cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap",
+      }}
+    >
+      {open ? "● RICHIESTE APERTE" : "○ RICHIESTE CHIUSE"}
+      <span style={{ opacity: 0.6 }}> · {busy ? "…" : open ? "chiudi" : "apri"}</span>
+    </button>
+  );
+}
+
 function ActionBtn({ size, title, hover = "var(--orange)", onClick, children }) {
   const big = size >= 40;
   const idleBorder = big ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.2)";

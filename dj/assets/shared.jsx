@@ -55,6 +55,8 @@ const rowToReq = (r) => ({
 const byPriority = (a, b) => (b.votes - a.votes) || (a.ts - b.ts);
 const toPlayQueue = (requests) => requests.filter(r => r.status === "queued").sort(byPriority);
 
+const CFG_OPEN = (window.DJ_CONFIG || {}).RICHIESTE_APERTE !== false;
+
 const getPin = () => { try { return sessionStorage.getItem(PIN_KEY) || ""; } catch (e) { return ""; } };
 const setPin = (pin) => { try { sessionStorage.setItem(PIN_KEY, pin); } catch (e) {} };
 
@@ -82,6 +84,9 @@ function useRequestStore() {
   const [requests, setRequests] = useState(() => (SB ? [] : readLocal()));
   // null = in connessione, true = cloud attivo, false = solo questo dispositivo
   const [online, setOnline] = useState(SB ? null : false);
+  // Richieste aperte o chiuse: le governa il dj dal monitor (tabella dj_state).
+  // null = non ancora letto. Se Supabase non risponde vale RICHIESTE_APERTE di config.js.
+  const [requestsOpen, setOpenState] = useState(SB ? null : CFG_OPEN);
 
   // ---- modalita' locale: sincronizzazione tra schede dello stesso browser ----
   useEffect(() => {
@@ -108,11 +113,15 @@ function useRequestStore() {
         .from("requests")
         .select("*")
         .order("ts", { ascending: false });
-      if (error) { setOnline(false); return; }
+      if (error) { setOnline(false); setOpenState(o => o === null ? CFG_OPEN : o); return; }
       setRequests(data.map(rowToReq));
       setOnline(true);
+      const st = await SB.from("dj_state").select("requests_open").eq("id", 1).maybeSingle();
+      if (st.error || !st.data) setOpenState(o => o === null ? CFG_OPEN : o);
+      else setOpenState(!!st.data.requests_open);
     } catch (e) {
       setOnline(false);
+      setOpenState(o => o === null ? CFG_OPEN : o);
     }
   }, []);
 
@@ -129,6 +138,7 @@ function useRequestStore() {
     const channel = SB
       .channel("requests-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, tick)
+      .on("postgres_changes", { event: "*", schema: "public", table: "dj_state" }, tick)
       .subscribe();
 
     // Rete da locale: se il realtime cade, questi due lo coprono.
@@ -202,7 +212,15 @@ function useRequestStore() {
 
   const remove = (id) => removeMany([id]);
 
-  return { requests, request, update, remove, removeMany, refresh, online, cloud: !!SB };
+  // Apre o chiude le richieste per tutti (serve il PIN, verificato sul server).
+  const setRequestsOpen = async (open) => {
+    if (!SB) { setOpenState(open); return; }
+    const { error } = await SB.rpc("dj_set_open", { p_pin: getPin(), p_open: open });
+    if (error) throw new Error(error.message);
+    await refresh();
+  };
+
+  return { requests, request, update, remove, removeMany, refresh, online, cloud: !!SB, requestsOpen, setRequestsOpen };
 }
 
 

@@ -1,7 +1,7 @@
 // Song request page — Spotify-style mock search
 
-// Fuori dalle serate (DJ_CONFIG.RICHIESTE_APERTE === false) al posto della
-// ricerca si vede solo questo avviso.
+// Quando il dj chiude le richieste dal monitor, al posto della ricerca si vede
+// solo questo avviso.
 function RichiesteChiuse({ navigate }) {
   return (
     <div className="page" data-screen-label="02 Request · Closed" style={{ padding: "40px 20px", textAlign: "center" }}>
@@ -73,7 +73,9 @@ function RequestPage({ navigate, store }) {
       setQuery("");
       setName("");
     } catch (e) {
-      setSendError("Richiesta non inviata, riprova. Se non funziona avvisa Aco.");
+      setSendError(/chiuse/i.test(e.message || "")
+        ? "Le richieste sono appena state chiuse."
+        : "Richiesta non inviata, riprova. Se non funziona avvisa Aco.");
     } finally {
       setSending(false);
     }
