@@ -267,6 +267,95 @@ function useCatalog() {
   return catalog;
 }
 
+// ---------- Ricerca nel catalogo completo (iTunes Search di Apple) ----------
+// Gratuita, senza chiave, risponde al browser (CORS). Limite di circa 20
+// ricerche al minuto per indirizzo IP: per questo si aspetta una pausa nella
+// digitazione e i risultati restano in memoria. Se iTunes non risponde si
+// cerca nella libreria di Aco (uploads/tracce.csv), come prima.
+const ITUNES_URL = "https://itunes.apple.com/search";
+const SEARCH_CACHE = new Map();
+const ART_COLORS = ["#7C4A2B","#3A6B7A","#2A5260","#4B3E6E","#D46B1F","#C1432B","#8A5A2B","#E8932A","#B8732A","#4B6E3E","#22201E"];
+
+function mmss(ms) {
+  if (!ms) return "";
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+async function searchItunes(q, signal) {
+  const key = q.toLowerCase();
+  if (SEARCH_CACHE.has(key)) return SEARCH_CACHE.get(key);
+  const url = ITUNES_URL + "?media=music&entity=song&limit=40&country=it&term=" + encodeURIComponent(q);
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error("iTunes " + r.status);
+  const data = await r.json();
+  const seen = new Set();
+  const out = [];
+  for (const t of data.results || []) {
+    if (!t.trackName || !t.artistName) continue;
+    const k = songKey(t.trackName, t.artistName);
+    if (seen.has(k)) continue;          // stessa canzone in album e raccolte diverse
+    seen.add(k);
+    out.push({
+      title: t.trackName,
+      artist: t.artistName,
+      album: t.collectionName || "",
+      dur: mmss(t.trackTimeMillis),
+      art: t.artworkUrl100 || "",
+      color: ART_COLORS[out.length % ART_COLORS.length],
+    });
+  }
+  SEARCH_CACHE.set(key, out);
+  return out;
+}
+
+// { results, loading, offline }: offline = iTunes non risponde, risultati dalla libreria.
+function useSongSearch(query, catalog) {
+  const [state, setState] = React.useState({ results: [], loading: false, offline: false });
+  React.useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) { setState({ results: [], loading: false, offline: false }); return; }
+    const ctrl = new AbortController();
+    setState(s => ({ ...s, loading: true }));
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchItunes(q, ctrl.signal);
+        setState({ results, loading: false, offline: false });
+      } catch (e) {
+        if (ctrl.signal.aborted) return;
+        const ql = q.toLowerCase();
+        const results = (catalog || []).filter(t =>
+          t.title.toLowerCase().includes(ql) || t.artist.toLowerCase().includes(ql) ||
+          (t.album && t.album.toLowerCase().includes(ql)));
+        setState({ results, loading: false, offline: true });
+      }
+    }, SEARCH_CACHE.has(q.toLowerCase()) ? 0 : 450);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [query, catalog]);
+  return state;
+}
+
+// Chiave per riconoscere la stessa canzone scritta in modi diversi
+// ("Maria (Remastered)" di "Blondie & Co." = "Maria" di "Blondie").
+function normSong(s) {
+  return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/['’`]/g, "")
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    .replace(/\s(-|–)\s.*$/, " ")
+    .replace(/\b(feat|ft|featuring)\b.*$/, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+function songKey(title, artist) {
+  const first = (artist || "").split(/,|&|\bfeat\b|\bft\b|\bx\b|\band\b|\be\b|\by\b/i)[0];
+  return normSong(title) + "§" + normSong(first);
+}
+
+// Chiavi delle tracce di Aco, per segnare nel monitor le richieste che ha.
+function useOwnedKeys() {
+  const catalog = useCatalog();
+  return React.useMemo(() => new Set((catalog || []).map(t => songKey(t.title, t.artist))), [catalog]);
+}
+
 // ---------- Album art placeholder (no external images) ----------
 function AlbumArt({ track, size = 52 }) {
   const initial = (track.title || "?").charAt(0).toUpperCase();
@@ -292,6 +381,11 @@ function AlbumArt({ track, size = 52 }) {
         mixBlendMode: "multiply",
       }} />
       <span style={{ position: "relative" }}>{initial}</span>
+      {track.art && (
+        <img src={track.art} alt="" loading="lazy"
+          onError={(e) => { e.currentTarget.style.display = "none"; }}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}/>
+      )}
     </div>
   );
 }
@@ -359,6 +453,6 @@ function TopBar({ route, navigate }) {
 
 // Export to window for other files
 Object.assign(window, {
-  useHashRoute, useRequestStore, useCatalog, AlbumArt, Vinyl, QRCode, TopBar,
+  useHashRoute, useRequestStore, useCatalog, useSongSearch, songKey, useOwnedKeys, AlbumArt, Vinyl, QRCode, TopBar,
   verifyDjPin, setDjPin: setPin, getDjPin: getPin, toPlayQueue,
 });

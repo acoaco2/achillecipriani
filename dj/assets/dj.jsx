@@ -11,6 +11,16 @@ function MonitorPage({ store, navigate }) {
   // Arrivando qui da segnalibro (#monitor) il PIN non e' in sessione: le
   // richieste si vedono lo stesso, ma per agire serve sbloccare.
   const [needPin, setNeedPin] = React.useState(() => store.cloud && !getDjPin());
+  // Le richieste arrivano da tutto il catalogo: segna quelle che Aco ha fra le sue tracce.
+  const owned = useOwnedKeys();
+  const hai = (r) => owned.has(songKey(r.title, r.artist));
+  const chipHai = (size) => (
+    <span title="È fra le tue tracce" style={{
+      marginLeft: 10, padding: "1px 7px", borderRadius: 999, border: "1px solid var(--orange)",
+      color: "var(--orange)", fontFamily: "var(--font-mono)", fontSize: size, letterSpacing: "0.08em",
+      verticalAlign: "middle", whiteSpace: "nowrap",
+    }}>✓ ce l'hai</span>
+  );
 
   React.useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 10000);
@@ -168,6 +178,7 @@ function MonitorPage({ store, navigate }) {
                 <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--cream-2)", marginTop: 4, letterSpacing: "0.05em" }}>
                   {r.artist}
                   <span style={{ color: "rgba(255,255,255,0.3)" }}> · {hhmm(r.ts)}</span>
+                  {hai(r) && chipHai(11)}
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 16, flexShrink: 0 }}>
@@ -198,6 +209,7 @@ function MonitorPage({ store, navigate }) {
                   {r.title}
                   <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--cream-2)" }}> · {r.artist}</span>
                 </div>
+                {hai(r) && <div style={{ flexShrink: 0, marginLeft: -10 }}>{chipHai(9)}</div>}
                 <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "rgba(255,255,255,0.3)", flexShrink: 0 }}>
                   {hhmm(r.ts)}
                 </div>

@@ -52,31 +52,14 @@ function RequestPage({ navigate, store }) {
     );
   }, [store.requests]);
 
-  const results = React.useMemo(() => {
-    if (!catalog) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return catalog
-      .filter(t => !hiddenKeys.has(t.title.toLowerCase() + "§" + t.artist.toLowerCase()))
-      .filter(t =>
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        (t.album && t.album.toLowerCase().includes(q))
-      )
-      .slice(0, 8);
-  }, [query, catalog, hiddenKeys]);
+  // Ricerca su tutto il catalogo (iTunes); se non risponde, nella libreria di Aco.
+  const search = useSongSearch(query, catalog);
+  const results = React.useMemo(() => search.results
+    .filter(t => !hiddenKeys.has(t.title.toLowerCase() + "§" + t.artist.toLowerCase()))
+    .slice(0, 10), [search.results, hiddenKeys]);
 
   // Le prime 5 della coda del dj (non una classifica: suonate e scartate escono).
   const todayTop = React.useMemo(() => toPlayQueue(store.requests).slice(0, 5), [store.requests]);
-
-  if (catalog === undefined) return null;
-  if (catalog === null) return (
-    <div className="page" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 300 }}>
-      <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--mute)", letterSpacing: "0.1em" }}>
-        Richieste disattivate
-      </p>
-    </div>
-  );
 
   const handleSubmit = async () => {
     if (!selected || sending) return;
@@ -212,12 +195,14 @@ function RequestPage({ navigate, store }) {
           {query ? (
             results.length === 0 ? (
               <div style={{ padding: 24, textAlign: "center", color: "var(--mute)", fontSize: 13 }}>
-                Nothing matches "{query}". Try the artist name.
+                {search.loading || query.trim().length < 2
+                  ? "Cerco…"
+                  : <>Nessun brano per "{query}". Prova col nome dell'artista.</>}
               </div>
             ) : (
               <>
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.15em", color: "var(--mute)", margin: "14px 0 8px" }}>
-                  TOP RESULTS
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.15em", color: "var(--mute)", margin: "14px 0 8px", opacity: search.loading ? 0.5 : 1 }}>
+                  {search.offline ? "DALLA LIBRERIA DI ACO" : "TOP RESULTS"}
                 </div>
                 <TrackList tracks={results} onPick={setSelected}/>
               </>
@@ -346,7 +331,7 @@ function TrackList({ tracks, onPick }) {
               {t.title}
             </div>
             <div style={{ fontSize: 12, color: "var(--mute)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {t.artist} · {t.album}
+              {t.artist}{t.album ? " · " + t.album : ""}
             </div>
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--mute)", flexShrink: 0 }}>
