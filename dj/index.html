@@ -74,7 +74,9 @@ function App() {
   if (route === "monitor") return <MonitorPage store={store} navigate={navigate}/>;
 
   let Page;
-  if (route === "request") Page = <RequestPage navigate={navigate} store={store}/>;
+  if (route === "request") Page = (window.DJ_CONFIG && window.DJ_CONFIG.RICHIESTE_APERTE === false)
+    ? <RichiesteChiuse navigate={navigate}/>
+    : <RequestPage navigate={navigate} store={store}/>;
   else Page = <HomePage navigate={navigate} djName={tweaks.djName} bio={tweaks.bio}/>;
 
   return (

@@ -1,5 +1,29 @@
 // Song request page — Spotify-style mock search
 
+// Fuori dalle serate (DJ_CONFIG.RICHIESTE_APERTE === false) al posto della
+// ricerca si vede solo questo avviso.
+function RichiesteChiuse({ navigate }) {
+  return (
+    <div className="page" data-screen-label="02 Request · Closed" style={{ padding: "40px 20px", textAlign: "center" }}>
+      <div style={{ marginBottom: 20, display: "flex", justifyContent: "center" }}>
+        <Vinyl size={140} spinning={false} accent="var(--orange)"/>
+      </div>
+      <div className="chip" style={{ marginBottom: 14 }}>RICHIESTE IN PAUSA</div>
+      <h2 className="display" style={{ fontSize: 36, margin: "0 0 12px", lineHeight: 0.95 }}>
+        Ci sentiamo<br/>
+        <span style={{ color: "var(--orange-deep)" }}>in pista</span>!
+      </h2>
+      <p style={{ fontSize: 15, color: "var(--ink-soft)", maxWidth: 300, margin: "0 auto 28px", lineHeight: 1.5 }}>
+        Le richieste saranno disponibili durante l'evento.
+        Torna qui alla serata per chiedere il tuo brano ad Aco.
+      </p>
+      <button className="btn ghost" onClick={() => navigate("home")}>
+        Back home
+      </button>
+    </div>
+  );
+}
+
 function RequestPage({ navigate, store }) {
   const catalog = useCatalog();
   const [query, setQuery] = React.useState("");
@@ -335,3 +359,4 @@ function TrackList({ tracks, onPick }) {
 }
 
 window.RequestPage = RequestPage;
+window.RichiesteChiuse = RichiesteChiuse;

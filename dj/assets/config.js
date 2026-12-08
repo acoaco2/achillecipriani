@@ -12,6 +12,9 @@
 // resta locale al singolo dispositivo.
 
 window.DJ_CONFIG = {
+  // false = la pagina richieste (#request) mostra solo "disponibili durante
+  // l'evento". Metti true quando inizia la serata. Il monitor (#monitor) va sempre.
+  RICHIESTE_APERTE: false,
   SUPABASE_URL: "https://oezedbfwvzjemxavlcog.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_d72Kt4FwfkotvWKhifl1RQ_0WwpVyAB",
 };
