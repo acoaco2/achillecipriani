@@ -218,6 +218,7 @@ const data = (s, anno = true) => { if (!s) return "–"; const [y, m, d] = s.spl
 const mese = s => { const [y, m] = s.split("-"); return `${MESI[m - 1]} ${y}`; };
 const passo = s => s == null ? "–" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const durata = s => { if (!s) return "–"; const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2, "0")}'` : `${m}'`; };
+const crono = s => { if (s == null) return "–"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };  // tempo di gara: 50:01, 1:58:44
 const ore = s => s == null ? "–" : `${Math.floor(s / 60)}h ${String(Math.round(s % 60)).padStart(2, "0")}'`;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = id => document.getElementById(id);
@@ -421,6 +422,11 @@ function avvia(D) {
     { inverti: true, fmt: passo, ogni: 3, etichetta: etichettaMese });
   tabellaDati($("c-corsa-passo"), ["Mese", "Uscite", "Km", "Passo"], C.mesi.slice().reverse().map(m => [mese(m.mese), m.uscite, num(m.km, 1), passo(m.passo)]));
   const voci = [];
+  // record di Garmin: miglior tratto di 10 km e di 21,0975 km dentro una corsa
+  [["10k", "Miglior tempo 10 km", 10], ["mezza", "Miglior tempo 21 km (mezza)", 21.0975]].forEach(([k, nome, km]) => {
+    const r = C.record[k];
+    if (r) voci.push([nome, `<b>${crono(r.sec)}</b> · ${passo(r.sec / km)}/km · ${data(r.data)}`]);
+  });
   if (C.record.lunga) voci.push(["Corsa più lunga", `${num(C.record.lunga.km, 1)} km in ${durata(C.record.lunga.sec)} · ${data(C.record.lunga.data)}`]);
   if (C.record.passo) voci.push(["Passo migliore (≥ 3 km)", `${passo(C.record.passo.passo)}/km su ${num(C.record.passo.km, 1)} km · ${data(C.record.passo.data)}`]);
   (C.prossimi || []).forEach(w => voci.push([`${data(w.data, false)} · ${esc(w.nome)}`, `${num(w.km, 1)} km · circa ${durata(w.sec)}`]));
