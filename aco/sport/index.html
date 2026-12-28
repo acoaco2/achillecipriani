@@ -92,6 +92,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid
 th { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.corrente td { font-weight: 600; }
+.scelta { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 36px; margin-top: 6px; max-width: 100%; }
 .lista { list-style: none; margin: 8px 0 0; padding: 0; }
 .lista li { padding: 7px 0; border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
 .lista li:last-child { border-bottom: 0; }
@@ -107,7 +108,7 @@ tr.corrente td { font-weight: 600; }
 .blocco { margin-top: 20vh; text-align: center; color: var(--ink-2); font-size: 15px; }
 .blocco a { color: var(--series); }
 footer { margin-top: 48px; color: var(--muted); font-size: 12px; }
-@media (max-width: 520px) { .tile .value { font-size: 28px; } h2 { margin-top: 36px; } }
+@media (max-width: 520px) { .tile .value { font-size: 28px; } h2 { margin-top: 36px; } #sci th, #sci td { padding: 6px 4px; } }
 </style>
 </head>
 <body>
@@ -155,6 +156,24 @@ footer { margin-top: 48px; color: var(--muted); font-size: 12px; }
     <div class="card"><h3>Skate</h3><div class="sub">Giorni di uscita al mese, ultimi 24 mesi</div><div class="chart" id="c-skate"></div><div class="table-wrap" style="margin-top:12px"><table id="t-skate"></table></div></div>
   </div>
 
+  <section id="sci" hidden>
+    <h2>Sci</h2>
+    <section class="tiles" id="tiles-sci"></section>
+    <div class="grid2" style="align-items:start">
+      <div class="card">
+        <h3><label for="s-sci">Giornata</label></h3>
+        <select id="s-sci" class="scelta"></select>
+        <ul class="lista" id="l-sci-giorno"></ul>
+        <div class="table-wrap" style="margin-top:12px"><table id="t-sci-piste"></table></div>
+      </div>
+      <div>
+        <div class="card"><h3>Km sciati per giornata</h3><div class="sub" id="sub-sci-km"></div><div class="chart" id="c-sci-km"></div></div>
+        <div class="card" style="margin-top:12px"><h3>Record</h3><ul class="lista" id="l-sci"></ul></div>
+        <div class="card" style="margin-top:12px"><h3>Stagione per stagione</h3><div class="table-wrap"><table id="t-sci"></table></div></div>
+      </div>
+    </div>
+  </section>
+
   <h2>Benessere</h2>
   <div class="grid2">
     <div class="card">
@@ -176,7 +195,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 12px; }
     <div class="card"><h3>Body battery massima</h3><div class="sub">Media settimanale</div><div class="chart" id="c-bb"></div></div>
   </div>
 
-  <footer>Dati dall'orologio Garmin, aggiornati ogni mattina. «Anno» vuol dire dal 1° gennaio a oggi; il confronto è con lo stesso periodo dell'anno prima. Apnea: un tuffo è un lap sotto 1 m; i metri totali sono la somma delle profondità massime di ogni sessione.</footer>
+  <footer>Dati dall'orologio Garmin, aggiornati ogni mattina. «Anno» vuol dire dal 1° gennaio a oggi; il confronto è con lo stesso periodo dell'anno prima. Apnea: un tuffo è un lap sotto 1 m; i metri totali sono la somma delle profondità massime di ogni sessione. Sci: una pista è una discesa di almeno 20 m di dislivello; i km non comprendono gli impianti.</footer>
 </main>
 <div class="tip" id="tip" role="tooltip"></div>
 
@@ -362,6 +381,42 @@ function tabella(el, intest, righe, corrente) {
 const lista = (el, voci) => { el.innerHTML = voci.map(([k, v]) => `<li><span class="k">${k}</span><span class="v">${v}</span></li>`).join(""); };
 const etichettaMese = p => MESI[+p.x.slice(5) - 1] + " " + p.x.slice(2, 4);
 
+// sci: le piste sono le discese contate dalla quota; km e dislivello non comprendono gli impianti
+function sci(N) {
+  $("sci").hidden = false;
+  const gg = N.giornate.slice().reverse(), [S, P] = N.stagioni.slice().reverse(), R = N.record;
+  const nota = (v, u = "") => P ? `${P.stagione}: ${v}${u}` : "";
+  const piste = n => n === 1 ? "1 pista" : `${num(n)} piste`;
+  $("tiles-sci").innerHTML =
+    tile("Giorni nel " + S.stagione, num(S.giorni), "", "", nota(num(P?.giorni))) +
+    tile("Piste", num(S.piste), "", "", nota(num(P?.piste))) +
+    tile("Km sciati", num(S.km, 1), "km", "", nota(num(P?.km, 1), " km")) +
+    tile("Dislivello in discesa", num(S.disl), "m", "", nota(num(P?.disl), " m")) +
+    tile("Quota massima", num(S.quota), "m", "", nota(num(P?.quota), " m")) +
+    tile("Velocità massima", num(S.vmax, 1), "km/h", "", nota(num(P?.vmax, 1), " km/h"));
+
+  const scelta = $("s-sci");
+  scelta.innerHTML = gg.map((g, i) => `<option value="${i}">${data(g.data)} · ${piste(g.piste)}</option>`).join("");
+  const giornata = () => {
+    const g = gg[+scelta.value];
+    lista($("l-sci-giorno"), [["Piste", num(g.piste)], ["Km sciati", num(g.km, 1) + " km"], ["Dislivello in discesa", num(g.disl) + " m"],
+      ["Tempo sugli sci, soste escluse", durata(g.sec)], ["Quota massima", num(g.quota) + " m"], ["Velocità massima", num(g.vmax, 1) + " km/h"]]);
+    tabella($("t-sci-piste"), ["Pista", "Ora", "Km", "Disl. (m)", "Tempo", "Max km/h"],
+      g.dettaglio.map((p, i) => [i + 1, p.ora, num(p.km, 1), num(p.disl), crono(p.sec), num(p.vmax)]));
+  };
+  scelta.onchange = giornata; giornata();
+
+  $("sub-sci-km").textContent = `Impianti esclusi · ${N.giornate.length} giornate dal ${data(N.giornate[0].data)}`;
+  colonne($("c-sci-km"), N.giornate.map(g => ({ x: g.data, v: g.km, tip: `<b>${num(g.km, 1)} km</b><br>${data(g.data)}<br>${piste(g.piste)} · ${num(g.disl)} m di dislivello` })),
+    { ogni: Math.ceil(N.giornate.length / 5), etichetta: it => mese(it.x.slice(0, 7)).replace(" 20", " ") });
+  tabellaDati($("c-sci-km"), ["Giornata", "Piste", "Km", "Dislivello", "Vel. max"], gg.map(g => [data(g.data), g.piste, num(g.km, 1), num(g.disl) + " m", num(g.vmax, 1) + " km/h"]));
+  lista($("l-sci"), [["Velocità massima", `${num(R.vmax.v, 1)} km/h · ${data(R.vmax.data)}`], ["Quota massima", `${num(R.quota.v)} m · ${data(R.quota.data)}`],
+    ["Più piste in un giorno", `${num(R.piste.v)} · ${data(R.piste.data)}`], ["Più km in un giorno", `${num(R.km.v, 1)} km · ${data(R.km.data)}`],
+    ["Più dislivello in un giorno", `${num(R.disl.v)} m · ${data(R.disl.data)}`], ["Pista più lunga", `${num(R.lunga.v, 1)} km · ${data(R.lunga.data)}`]]);
+  tabella($("t-sci"), ["Stagione", "Giorni", "Piste", "Km", "Disl. (m)", "Max km/h"],
+    N.stagioni.slice().reverse().map(s => [s.stagione, s.giorni, s.piste, num(s.km, 1), num(s.disl), num(s.vmax)]), S.stagione);
+}
+
 let ANNO;
 function avvia(D) {
   ANNO = +D.oggi.slice(0, 4);
@@ -462,6 +517,9 @@ function avvia(D) {
       { h: 150, ogni: 3, etichetta: etichettaMese });
     tabella($("t-" + id), ["Anno", "Giorni", "Km", "Ore"], X.anni.slice().reverse().map(a => [a.anno, a.giorni, num(a.km, 1), num(a.sec / 3600, 1)]), ANNO);
   }
+
+  // --- sci ---
+  if (D.sci) sci(D.sci);
 
   // --- benessere ---
   if (!W) return;
